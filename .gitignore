@@ -1,0 +1,15 @@
+# 本地工作区：成片、样帧、试片、内部记录。不进仓库。
+work/
+
+# 生成物：配乐素材由 tools/music.py 生成，声音由 tools/sound.py、end_sound.py 生成，成片由 render 生成
+tools/clips/
+assets/*.wav
+out/
+.hyperframes/
+snapshots/
+
+# 环境
+node_modules/
+.venv/
+__pycache__/
+.DS_Store

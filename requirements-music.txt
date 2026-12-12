@@ -1,0 +1,4 @@
+# 只在要重新生成配乐素材（tools/music.py）时需要
+torch>=2.3
+transformers>=4.45
+soundfile>=0.12

@@ -1,0 +1,92 @@
+droplet — Copyright (c) 2026 Ethan Sun (https://github.com/ethan-sun-dev)
+
+------------------------------------------------------------------------
+1. Code / 代码
+------------------------------------------------------------------------
+
+Original source code in this repository (HTML, JavaScript, Python, shell
+scripts and similar files), except the third-party files in section 3, is
+licensed under the MIT License (SPDX: MIT).
+
+本仓库的原创源代码采用 MIT 许可证（第 3 节列出的第三方文件除外）。
+
+MIT License
+
+Copyright (c) 2026 Ethan Sun (https://github.com/ethan-sun-dev)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------
+2. Content / 内容
+------------------------------------------------------------------------
+
+Original non-code content in this repository — documentation, storyboards,
+captions written for this film, and the original visual designs (ships,
+droplet rendering, effects) — is licensed under Creative Commons
+Attribution 4.0 International (CC BY 4.0, SPDX: CC-BY-4.0):
+
+    https://creativecommons.org/licenses/by/4.0/legalcode
+
+Attribution / 署名: "droplet by Ethan Sun, https://github.com/ethan-sun-dev/droplet"
+
+本仓库的原创非代码内容（文档、分镜、为本片写的字幕，以及原创的画面设计）采用
+知识共享署名 4.0 国际许可协议（CC BY 4.0）。
+
+------------------------------------------------------------------------
+3. Not covered by this license / 不在本许可范围内
+------------------------------------------------------------------------
+
+a) The source novel. This film adapts an episode of 《三体Ⅱ：黑暗森林》
+   (The Dark Forest) by Liu Cixin (刘慈欣). The story, setting, names
+   (including the droplet, the ship names and "the Doomsday Battle"), the
+   quoted sentence from the novel and its English translation by Joel
+   Martinsen belong to their respective rights holders. This is an
+   unofficial fan adaptation, not affiliated with or endorsed by the author,
+   the publishers, or any rights holder. No rights in the novel are granted
+   here. Anyone publishing or commercially using videos rendered from this
+   repository is responsible for obtaining any permission the source work
+   requires.
+
+   原著：本片改编自刘慈欣《三体Ⅱ：黑暗森林》中的一段情节。故事、设定、名称（包括水滴、
+   舰名、“末日战役”）、片中引用的原著语句及其英译，权利归各自的权利人所有。本片是非官方的
+   同人改编，与作者、出版方及任何权利人无关，也未获其授权或认可。本许可不授予原著的任何权利。
+   公开发布或商业使用由本仓库渲染出的视频，需要的授权由使用者自行取得。
+
+b) Music clips generated with MusicGen. tools/music.py generates the music
+   material with facebook/musicgen-small, whose model weights are licensed by
+   Meta under CC BY-NC 4.0. The generated clips are not included in this
+   repository and are not covered by this license; check the model's terms
+   before using them, especially commercially.
+
+   配乐素材：tools/music.py 用 facebook/musicgen-small 生成配乐片段，该模型权重由 Meta
+   按 CC BY-NC 4.0 授权。生成的片段不在本仓库里，也不在本许可范围内；使用（尤其是商用）
+   前请自行查看模型条款。
+
+c) Third-party files:
+   - assets/vendor/three/ — three.js, MIT License, Copyright (c) 2010-2024
+     three.js authors. See assets/vendor/three/LICENSE.
+   - Fetched at run time under their own terms, not included: HyperFrames
+     (via npx), GSAP (via CDN), Chrome headless shell (via HyperFrames),
+     MusicGen and its Python dependencies (via pip / Hugging Face).
+
+d) Trademarks. "三体" / "The Three-Body Problem" and related names may be
+   trademarks of their owners. No license is granted to any trademark, name
+   or logo.
+
+   商标：“三体”及相关名称可能是其权利人的商标。本许可不授予任何商标、名称或标志的使用权。

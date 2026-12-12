@@ -1,0 +1,15 @@
+{
+  "name": "droplet",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sound": "python3 tools/sound.py && python3 tools/end_sound.py",
+    "dev": "npx --yes hyperframes@0.10.18 preview",
+    "check": "npx --yes hyperframes@0.10.18 check",
+    "render": "npm run render:zh",
+    "render:zh": "npx --yes hyperframes@0.10.18 render --quality looks --crf 20 -o out/droplet.mp4",
+    "render:en": "npx --yes hyperframes@0.10.18 render -c compositions/en.html --quality looks --crf 20 -o out/droplet-en.mp4",
+    "render:end": "npx --yes hyperframes@0.10.18 render -c compositions/end.html --quality looks --crf 20 -o out/droplet-end.mp4",
+    "render:end-en": "npx --yes hyperframes@0.10.18 render -c compositions/end-en.html --quality looks --crf 20 -o out/droplet-end-en.mp4"
+  }
+}

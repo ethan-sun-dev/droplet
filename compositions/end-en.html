@@ -1,0 +1,86 @@
+<!doctype html>
+<!-- 英文横版片尾（1920×1080，8 秒），和正片分开的独立文件。
+     版面从上到下：参考资料 → “全部由 AI 写代码生成，没用视频生成模型”的声明 → 落款（只有账号名）。
+     考虑到原著版权，片尾不放任何公司或品牌标识。
+     这一集的配乐不是代码写的，是本地 AI 音乐模型（MusicGen）生成的，所以声明里把配乐单独说。画面里不出现网址、平台名。
+     背景是正片结尾的那个场景（余烬和太阳）：画布上的 data-t0、data-tk 让 film.js 画正片第 91.6–97.2 秒的画面，放慢到 0.7 倍。
+     要换字：改下面 data-composition-variables 里各项的 default 和正文里对应的字，或者渲染时用 --variables-file 传一份 JSON 盖掉。留空的行不显示。
+     渲染（在视频目录下）：npx --yes hyperframes@0.10.18 render -c compositions/end-en.html -o out/droplet-end-en.mp4
+     这个文件里的路径（film.js、assets/…）都从视频目录算起。 -->
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"refhead","type":"string","label":"参考资料的标题（可留空）","default":"SOURCE"},
+    {"id":"ref1","type":"string","label":"参考资料 1（可留空）","default":"Cixin Liu, The Dark Forest"},
+    {"id":"ref2","type":"string","label":"参考资料 2（可留空）","default":"Adapted from an episode in the novel"},
+    {"id":"claim1","type":"string","label":"声明：上面一行小字","default":"Every frame and sound effect was"},
+    {"id":"claim2","type":"string","label":"声明：大字","default":"Coded by AI"},
+    {"id":"claim3","type":"string","label":"声明：下面一行小字","default":"Score by a local AI music model · No AI video model used"},
+    {"id":"name","type":"string","label":"落款","default":"Ethan Sun"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <script type="importmap">
+      { "imports": { "three": "./assets/vendor/three/build/three.module.js", "three/addons/": "./assets/vendor/three/addons/" } }
+    </script>
+    <style>
+      @font-face { font-family: "DP Hei"; font-weight: 300; src: local("PingFangSC-Light"), local("PingFang SC Light"), local("STHeitiSC-Light"); }
+      @font-face { font-family: "DP Hei"; font-weight: 500; src: local("PingFangSC-Medium"), local("PingFang SC Medium"), local("STHeitiSC-Medium"); }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: #000000; }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+      #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+      #shade { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: radial-gradient(ellipse 900px 430px at 960px 610px, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.3) 70%, rgba(0, 0, 0, 0)); }
+      .hud { position: absolute; left: 0; width: 1920px; text-align: center; color: #ffffff; white-space: nowrap; opacity: 0; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95), 0 0 40px rgba(0, 0, 0, 0.8); }
+      .hud div:empty { display: none; }
+      #refs { top: 336px; }
+      #refs .h { font-family: "DP Hei"; font-weight: 500; font-size: 28px; line-height: 1; letter-spacing: 0.3em; text-indent: 0.3em; color: #a9c2ee; }
+      #refs .r { margin-top: 16px; font-family: "DP Hei"; font-weight: 500; font-size: 30px; line-height: 1; letter-spacing: 0.08em; text-indent: 0.08em; color: #dfe6f5; }
+      #claim { top: 492px; }
+      #claim .k { font-family: "DP Hei"; font-weight: 500; font-size: 38px; line-height: 1; letter-spacing: 0.1em; text-indent: 0.1em; color: #dfe6f5; }
+      #claim .b { margin-top: 26px; font-family: "DP Hei"; font-weight: 500; font-size: 108px; line-height: 1; letter-spacing: 0.08em; text-indent: 0.08em; color: #f2f7ff; text-shadow: 0 0 40px rgba(120, 170, 255, 0.55), 0 2px 14px rgba(0, 0, 0, 0.95); }
+      #claim .s { margin-top: 28px; font-family: "DP Hei"; font-weight: 500; font-size: 34px; line-height: 1; letter-spacing: 0.1em; text-indent: 0.1em; color: #dfe6f5; }
+      #who { top: 808px; }
+      #who .nm { font-family: "DP Hei"; font-weight: 500; font-size: 44px; line-height: 1; letter-spacing: 0.08em; text-indent: 0.08em; color: #eef2fb; }
+      #black { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: #000000; opacity: 1; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="end-en" data-start="0" data-duration="8" data-width="1920" data-height="1080">
+      <canvas id="stage" width="1920" height="1080" data-t0="91.6" data-tk="0.7" data-layout-allow-overflow></canvas>
+      <div id="shade"></div>
+      <div id="refs" class="hud" data-layout-allow-occlusion>
+        <div class="h" data-var-text="refhead">SOURCE</div>
+        <div class="r" data-var-text="ref1">Cixin Liu, The Dark Forest</div>
+        <div class="r" data-var-text="ref2">Adapted from an episode in the novel</div>
+      </div>
+      <div id="claim" class="hud" data-layout-allow-occlusion>
+        <div class="k" data-var-text="claim1">Every frame and sound effect was</div>
+        <div class="b" data-var-text="claim2">Coded by AI</div>
+        <div class="s" data-var-text="claim3">Score by a local AI music model · No AI video model used</div>
+      </div>
+      <div id="who" class="hud" data-layout-allow-occlusion>
+        <div class="nm" data-var-text="name">Ethan Sun</div>
+      </div>
+      <div id="black" data-layout-allow-occlusion></div>
+      <audio id="sound" class="clip" src="assets/end.wav" data-start="0" data-duration="8" data-track-index="3" data-volume="1"></audio>
+    </div>
+    <script>
+      window.FILM = { onFrame: null };
+      window.__timelines = window.__timelines || {};
+      (() => {
+        const tl = gsap.timeline({ paused: true });
+        // 从黑里亮起来（正片结尾是暗到全黑的），三块字依次升上来，留到最后
+        tl.fromTo("#black", { opacity: 1 }, { opacity: 0, duration: 1.0, ease: "power1.inOut", immediateRender: false }, 0.1);
+        const rise = (sel, at) => tl.fromTo(sel, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.8, ease: "power3.out", immediateRender: false }, at);
+        rise("#refs", 0.6); rise("#claim", 1.2); rise("#who", 1.8);
+        tl.to({}, { duration: 0.01 }, 7.98);
+        window.__timelines["end-en"] = tl;
+      })();
+    </script>
+    <script type="module" src="film.js"></script>
+  </body>
+</html>

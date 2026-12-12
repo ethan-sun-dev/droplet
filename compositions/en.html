@@ -1,0 +1,118 @@
+<!doctype html>
+<!-- 英文横版正片（1920×1080，100 秒）：index.html 的英文版，画面、时间点、声音都一样，只换了字和字号。
+     渲染（在视频目录下）：npx --yes hyperframes@0.10.18 render -c compositions/en.html -o out/droplet-en.mp4
+     这个文件里的路径（film.js、assets/…）都从视频目录算起。译名用英译本（Joel Martinsen 译 The Dark Forest）的。 -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <script type="importmap">
+      { "imports": { "three": "./assets/vendor/three/build/three.module.js", "three/addons/": "./assets/vendor/three/addons/" } }
+    </script>
+    <style>
+      @font-face { font-family: "DP Hei"; font-weight: 300; src: local("PingFangSC-Light"), local("PingFang SC Light"), local("STHeitiSC-Light"); }
+      @font-face { font-family: "DP Hei"; font-weight: 500; src: local("PingFangSC-Medium"), local("PingFang SC Medium"), local("STHeitiSC-Medium"); }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: #000000; }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+      #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+      .hud { position: absolute; left: 0; right: 0; text-align: center; color: #ffffff; white-space: nowrap; opacity: 0; }
+      #title { top: 176px; left: 150px; right: auto; text-align: left; }
+      #title .a { font-family: "DP Hei"; font-weight: 300; font-size: 124px; line-height: 1; letter-spacing: 0.34em; margin-right: -0.34em; color: #f2f7ff;
+        text-shadow: 0 0 40px rgba(120, 170, 255, 0.55), 0 0 120px rgba(80, 130, 255, 0.35); }
+      #title .b { margin-top: 40px; font-family: "DP Hei"; font-weight: 300; font-size: 30px; line-height: 1; letter-spacing: 0.5em; margin-right: -0.5em; color: #a9c2ee; }
+      .cap { bottom: 42px; font-family: "DP Hei"; font-weight: 500; font-size: 38px; line-height: 1.3; letter-spacing: 0.04em; margin-right: -0.04em; color: #f4f7ff;
+        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95), 0 0 22px rgba(0, 0, 0, 0.9), 0 0 60px rgba(0, 0, 0, 0.8); }
+      /* 跟着某一艘战舰走的名牌：一小段引线加舰名 */
+      .tag { position: absolute; left: 0; top: 0; white-space: nowrap; opacity: 0; font-family: "DP Hei"; font-weight: 500; font-size: 30px; line-height: 38px; letter-spacing: 0.08em; color: #ffffff;
+        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95), 0 0 18px rgba(0, 0, 0, 0.9); }
+      .tag::before { content: ""; display: inline-block; width: 60px; height: 2px; margin-right: 16px; vertical-align: middle; background: rgba(255, 255, 255, 0.75); }
+      /* 往左伸的名牌：字在左、引线在右 */
+      .tag.left { letter-spacing: 0.12em; }
+      .tag.left::before { display: none; }
+      .tag.left::after { content: ""; display: inline-block; width: 60px; height: 2px; margin-left: 4px; vertical-align: middle; background: rgba(255, 255, 255, 0.75); }
+      #count { left: auto; right: 112px; top: 176px; text-align: right; }
+      #count .k { font-family: "DP Hei"; font-weight: 500; font-size: 28px; line-height: 1; letter-spacing: 0.22em; margin-right: -0.22em; color: #a9c2ee; }
+      #count .v { margin-top: 14px; font-family: "JetBrains Mono"; font-weight: 700; font-size: 88px; line-height: 1; color: #ffffff; text-shadow: 0 0 30px rgba(255, 120, 60, 0.55), 0 2px 6px rgba(0, 0, 0, 0.9); }
+      #quote { top: 590px; }
+      #quote .a { font-family: "DP Hei"; font-weight: 300; font-size: 56px; line-height: 1; letter-spacing: 0.05em; margin-right: -0.05em; color: #f2f7ff; text-shadow: 0 2px 20px rgba(0, 0, 0, 0.95), 0 0 60px rgba(0, 0, 0, 0.8); }
+      #quote .b { margin-top: 44px; font-family: "DP Hei"; font-weight: 300; font-size: 30px; line-height: 1; letter-spacing: 0.1em; margin-right: -0.1em; color: #a9c2ee; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95); }
+      #end { top: 520px; }
+      #end .a { font-family: "DP Hei"; font-weight: 300; font-size: 124px; line-height: 1; letter-spacing: 0.34em; margin-right: -0.34em; color: #f2f7ff; text-shadow: 0 0 40px rgba(120, 170, 255, 0.55); }
+      #end .b { margin-top: 60px; font-family: "DP Hei"; font-weight: 500; font-size: 36px; line-height: 1; letter-spacing: 0.08em; margin-right: -0.08em; color: #ffffff; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95); }
+      #end .c { margin-top: 30px; font-family: "DP Hei"; font-weight: 300; font-size: 32px; line-height: 1; letter-spacing: 0.2em; margin-right: -0.2em; color: #a9c2ee; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="en" data-start="0" data-duration="100" data-width="1920" data-height="1080">
+      <canvas id="stage" width="1920" height="1080" data-layout-allow-overflow></canvas>
+      <div id="title" class="hud" data-layout-allow-occlusion data-layout-allow-overflow><div class="a">DROPLET</div><div class="b">THE DOOMSDAY BATTLE</div></div>
+      <div id="count" class="hud" data-layout-allow-occlusion data-layout-allow-overflow><div class="k">SHIPS REMAINING</div><div class="v" id="countv">2015</div></div>
+      <div id="tag0" class="tag" data-layout-allow-occlusion data-layout-allow-overflow>Infinite Frontier</div>
+      <div id="tagq" class="tag" data-layout-allow-occlusion data-layout-allow-overflow>Quantum</div>
+      <div id="tagb" class="tag left" data-layout-allow-occlusion data-layout-allow-overflow>Bronze Age</div>
+      <div id="cap1" class="hud cap" data-layout-allow-occlusion data-layout-allow-overflow>Over 2,000 stellar-class warships form a wall, 100 ships by 20</div>
+      <div id="cap2" class="hud cap" data-layout-allow-occlusion data-layout-allow-overflow>Their target: a Trisolaran probe, 3.5 meters long, shaped like a droplet</div>
+      <div id="cap3" class="hud cap" data-layout-allow-occlusion data-layout-allow-overflow>Its surface is a perfect mirror, close to absolute zero</div>
+      <div id="cap4" class="hud cap" data-layout-allow-occlusion data-layout-allow-overflow>Magnified ten million times, it is still perfectly smooth</div>
+      <div id="cap5" class="hud cap" data-layout-allow-occlusion data-layout-allow-overflow>Bound by the strong interaction, 100× stronger than anything in the Solar System</div>
+      <div id="cap6" class="hud cap" data-layout-allow-occlusion data-layout-allow-overflow>Then a halo lights up at its tail</div>
+      <div id="cap7" class="hud cap" data-layout-allow-occlusion data-layout-allow-overflow>It has no weapons. It simply rams.</div>
+      <div id="cap8" class="hud cap" data-layout-allow-occlusion data-layout-allow-overflow>At about 30 km per second, through ship after ship</div>
+      <div id="cap9" class="hud cap" data-layout-allow-occlusion data-layout-allow-overflow>The first row of one hundred warships is destroyed in 1 minute 18 seconds</div>
+      <div id="cap10" class="hud cap" data-layout-allow-occlusion data-layout-allow-overflow>Lasers reflect off it; railguns barely slow it</div>
+      <div id="cap11" class="hud cap" data-layout-allow-occlusion data-layout-allow-overflow>Twenty minutes in, more than a thousand warships are gone</div>
+      <div id="cap12" class="hud cap" data-layout-allow-occlusion data-layout-allow-overflow>Only two ships escape</div>
+      <div id="cap13" class="hud cap" data-layout-allow-occlusion data-layout-allow-overflow>The droplet is unscathed</div>
+      <div id="cap14" class="hud cap" data-layout-allow-occlusion data-layout-allow-overflow>It turns and heads for the Sun</div>
+      <div id="quote" class="hud" data-layout-allow-occlusion data-layout-allow-overflow><div class="a">“If I destroy you, what business is it of yours?”</div><div class="b">— Cixin Liu, The Dark Forest (trans. Joel Martinsen)</div></div>
+      <div id="end" class="hud" data-layout-allow-occlusion data-layout-allow-overflow><div class="a">DROPLET</div><div class="b">Adapted from an episode in Cixin Liu’s The Dark Forest</div></div>
+      <div id="black" style="position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: #000000; opacity: 1"></div>
+      <audio id="sound" class="clip" src="assets/sound.wav" data-start="0" data-duration="100" data-track-index="3" data-volume="1"></audio>
+    </div>
+    <script>
+      window.FILM = { onFrame: null };
+      window.__timelines = window.__timelines || {};
+      (() => {
+        const tl = gsap.timeline({ paused: true });
+        const show = (sel, a, b) => {
+          tl.fromTo(sel, { opacity: 0 }, { opacity: 1, duration: 0.7, ease: "power2.out", immediateRender: false }, a);
+          if (b) tl.fromTo(sel, { opacity: 1 }, { opacity: 0, duration: 0.5, ease: "power2.in", immediateRender: false }, b);
+        };
+        show("#cap1", 1.6, 6.6);                            // 字幕跨过第一个切点：说到"墙"的时候，墙正好出现
+        show("#title", 7.3, 11.6);
+        show("#cap2", 12.8, 18.4);
+        show("#cap3", 19.6, 25.4);
+        show("#cap4", 27.2, 32.0);
+        show("#cap5", 32.7, 37.4);
+        show("#cap6", 40.3, 42.6);
+        show("#tag0", 44.8, 46.6);
+        show("#cap7", 46.4, 50.4);
+        show("#count", 44.6, 81.6);                         // 第一艘被击穿之前就亮出 2015
+        show("#cap8", 51.5, 54.5);
+        show("#cap9", 58.7, 62.3);
+        show("#cap10", 62.9, 66.1);
+        show("#cap11", 70.7, 74.5);                         // 切到远景之后才出：之前那个镜头的最后半秒是那艘船自己被击穿，不压字
+        show("#cap12", 76.9, 80.5);
+        show("#tagq", 77.1, 80.5);
+        show("#tagb", 77.4, 80.5);
+        show("#cap13", 82.2, 85.8);
+        show("#cap14", 86.6, 90.3);
+        show("#quote", 91.6, 95.0);
+        show("#end", 95.6);
+        tl.fromTo("#black", { opacity: 1 }, { opacity: 0, duration: 1.6, ease: "power1.out" }, 0);
+        tl.fromTo("#black", { opacity: 0 }, { opacity: 1, duration: 1.4, ease: "power1.in", immediateRender: false }, 98.5);
+        tl.to({}, { duration: 0.01 }, 99.98);
+        window.__timelines["en"] = tl;
+        // 每一帧画完后，film.js 回调这里：更新"剩余战舰"的数字，把三块名牌挪到各自那艘战舰旁边
+        const countv = document.getElementById("countv"), tags = [["tag0", (t) => window.FILM.shipScreen(0, t), 30], ["tagq", (t) => window.FILM.escScreen(0, t), 20], ["tagb", (t) => window.FILM.escScreen(1, t), -20]];   // 最后一个数：名牌离那一点多远；负数是往左伸
+        window.FILM.onFrame = (t) => {
+          countv.textContent = String(window.FILM.remaining(t));
+          for (const [id, where, dx] of tags) { const p = where(t); document.getElementById(id).style.transform = `translate(${Math.round(p.x + dx)}px, ${Math.round(p.y - 19)}px)` + (dx < 0 ? " translateX(-100%)" : ""); }
+        };
+      })();
+    </script>
+    <script type="module" src="film.js"></script>
+  </body>
+</html>
