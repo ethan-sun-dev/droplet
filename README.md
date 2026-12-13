@@ -2,7 +2,7 @@
 
 **中文** | [English](README.en.md)
 
-**一支 100 秒的 3D 科幻短片，画面和音效全部由 AI 写代码生成，没用视频生成模型。**
+**V2 是一支 100 秒的 3D 科幻短片。** 画面由代码逐帧渲染，原创配乐使用管弦乐器实录采样。
 
 根据刘慈欣《三体Ⅱ：黑暗森林》中“末日战役”一段情节改编：人类的两千多艘恒星级战舰排成一面墙，被一枚 3.5 米长、没有武器的镜面水滴一艘一艘撞穿。
 
@@ -10,9 +10,9 @@
 
 ## 这支片子
 
-- 两千多艘战舰全部程序生成：装甲板、板缝、百叶、炮塔、舷窗、做旧、舷号，经得起贴脸特写。没有一个外部模型文件。
+- 2015 艘战舰分为五种外形。滑过舰腹后，双环舰从逆光里出现。第一艘被击穿的战舰有双塔舰桥，后面的特写能看到开放船坞、分叉舰艏和成排散热翼。
 - 水滴是镜面：里面映着银河、太阳和整支舰队；击穿处是白热的熔洞，热沿板缝漫开，再炸成聚变火球。
-- 音效全部用 numpy 按物理过程合成（击穿、金属共振、爆炸、冲击波），每一声按离镜头的距离定音量和闷的程度。
+- 近景把合成的金属共振与锣边、鼓皮的摩擦录音叠在一起。音量、声像和高频衰减跟随镜头和火线变化。
 - 每一句字幕、每个数字、每个舰名都对过原著，见 [SOURCES.md](SOURCES.md)。分镜和做法见 [BRIEF.md](BRIEF.md)。
 
 ## 自己渲染
@@ -22,7 +22,7 @@
 **需要：**
 
 - Node.js 22.19 或更新、FFmpeg
-- Python 3
+- Python 3.10 或更新
 - 渲染时要联网（第一次会自动下载 headless Chrome；动画库 GSAP 从 CDN 加载）
 - 中文字体用的是 macOS 自带的苹方。在 Windows、Linux 上也能渲染，但中文会换成系统里别的字体。
 
@@ -34,12 +34,10 @@ cd droplet
 python3 -m venv .venv
 source .venv/bin/activate
 
-# 1. 配乐素材：用本地 MusicGen 生成 9 段管弦乐（第一次会下载模型，约 2 GB）
-pip install -r requirements-music.txt
-python tools/music.py
-
-# 2. 声音：拼配乐、合成音效、混音，生成 assets/sound.wav 和 assets/end.wav
+# 1. 安装声音合成依赖
 pip install -r requirements.txt
+
+# 2. 合成配乐与音效。首次运行自动下载约 85 MB 乐器单音采样。
 python tools/sound.py
 python tools/end_sound.py
 
@@ -53,9 +51,9 @@ npm run render:en         # 英文正片
 npm run render:end        # 中文片尾（另有 render:end-en）
 ```
 
-**关于配乐，先说清楚：** 同一个随机种子，只有在同一台机器、同样的设备（Apple 芯片 mps、cpu 或 cuda）和同样的 torch 版本上，MusicGen 才生成一样的音乐。原片的素材是在 Apple 芯片上生成的；换一台机器生成的会完全不同，`tools/sound.py` 里按原片段量好的调和对点就对不上，混出来的效果和原片不一样。想要原片的配乐，只能看原片。不想用 MusicGen，也可以把 `tools/clips/` 换成你有权使用的管弦乐片段，再按 `sound.py` 里的注释重新对点。
+V2 的乐谱在 `tools/score.py`。首次合成会从 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) 下载固定版本的 CC0 乐器采样并存入 `tools/clips/`。已有旧版配乐片段时，可用 `DROPLET_SCORE=musicgen python tools/sound.py` 混入旧配乐。
 
-渲染时间看机器：正片 3000 帧，每帧拍 8 次取平均（运动模糊和抗锯齿），在一台 M4 MacBook 上约 24 分钟。
+正片共 3000 帧，默认每帧拍 8 次取平均。舰腹掠飞和火线跟拍分别用 16 次和 12 次采样。
 
 ## 目录
 
@@ -66,7 +64,8 @@ film.js             全部 3D：舰队、水滴、镜头表、击穿和爆炸、
 ship.js             程序生成战舰
 lookdev.js          看模型用的临时机位（平时是 null）
 tools/
-  music.py          用 MusicGen 生成配乐素材 → tools/clips/
+  score.py          V2 原创配乐、实录采样缓存与片尾尾奏
+  music.py          旧版 MusicGen 素材生成脚本
   sound.py          合成音效、拼配乐、混音 → assets/sound.wav
   end_sound.py      片尾的声音 → assets/end.wav
   stage.sh          检查 compositions/ 里的入口
@@ -84,7 +83,7 @@ SOURCES.md          每个说法在原著里的出处、不能说的话、画面
 - [HyperFrames](https://hyperframes.heygen.com)：把 HTML 逐帧渲染成视频（固定版本 0.10.18）
 - [three.js](https://threejs.org)：3D（r170，MIT 许可，文件随仓库附带）
 - [GSAP](https://gsap.com)：字幕和版面动画
-- [MusicGen](https://huggingface.co/facebook/musicgen-small)：配乐素材（模型权重 CC BY-NC 4.0）
+- [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) 乐器采样，CC0。录音 Sam Gossner 与 Simon Dalzell，采样剪辑 Elan Hickler。
 - numpy、scipy、soundfile：合成和混音
 
 ## 许可

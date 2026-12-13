@@ -145,7 +145,7 @@ class Builder {
       for (let j = 0; j < 8; j++) { const k = (j + 1) % 8, A = V(a.s[j][0], a.s[j][1], a.z), B = V(a.s[k][0], a.s[k][1], a.z), C = V(c.s[k][0], c.s[k][1], c.z), D = V(c.s[j][0], c.s[j][1], c.z);
         this.patch(A, B, C, D, v0, faceOpt(j, i), R); v0 += A.distanceTo(B); } }
     for (const [e, dir] of [[st[0], -1], [st[st.length - 1], 1]]) for (let j = 0; j < 8; j++) { const k = (j + 1) % 8;
-      this.tri(V(0, 0, e.z), V(e.s[j][0], e.s[j][1], e.z), V(e.s[k][0], e.s[k][1], e.z), V(0, 0, dir), PART.MECH, 0.3); }
+      this.tri(V(e.cx ?? 0, 0, e.z), V(e.s[j][0], e.s[j][1], e.z), V(e.s[k][0], e.s[k][1], e.z), V(0, 0, dir), PART.MECH, 0.3); }
   }
   // 在舰体的某一个面上垫高一层：一条条厚装甲带压在蒙皮外面，舰体才有层次
   belt(secAt, j, z0, z1, s0, s1, H, o, R) {
@@ -166,7 +166,113 @@ class Builder {
   }
 }
 
-export function buildShip(level) {
+// 舰级只决定造型，不占用飞行、命中顺序的随机数。坐标仍是舰首 +Z。
+export const HULL = { LINE: 0, RING: 1, FORK: 2, PORT: 3, CROWN: 4 };
+
+function superstructure(b, type, lamps, small) {
+  const R = rng(704 + type), detail = b.L > 0;
+  const deck = (x, y, z, w, h, d, win = false) =>
+    b.pbox(V(x, y, z), w, h, d, 0.64, 0.022, R, { ...small, win });
+  const light = (x, y, z, c) => lamps.push({ p: V(x, y, z), c, r: 0.032, px: 0, run: 0 });
+  const ice = [0.38, 0.76, 1], amber = [1, 0.38, 0.075];
+
+  if (type === HULL.RING) {
+    // 两列错开的扇形舱，每段都有独立外壳、带窗的夹层与内环。空隙透出星光。
+    const segments = 28;
+    for (const [z, radius, width] of [[-0.86, 1.94, 0.36], [-0.35, 1.76, 0.19]]) {
+      for (let i = 0; i < segments; i++) {
+        const angle = (i + (z > -0.5 ? 0.5 : 0)) * 2 * Math.PI / segments;
+        const radial = V(Math.cos(angle), Math.sin(angle), 0);
+        const tangent = V(-radial.y, radial.x, 0);
+        const point = (r, offset = 0) => V(0, 0, z + offset).addScaledVector(radial, r);
+        const arc = (r, h, dz, depth, part, tone) =>
+          b.obox(point(r, dz), tangent, Z, radial, r * 0.111, depth, h, part, tone, 0.014);
+        arc(radius, 0.105, 0, width / 2, i % 7 === 0 ? PART.MECH : PART.PLATEW, R());
+        if (i % 4 === 0) b.beam(point(0.5), point(radius), 0.107, PART.MECH, 0.55);
+        if (!detail) continue;
+        arc(radius - 0.135, 0.04, 0, width * 0.31, PART.MECH, 0.4);
+        arc(radius + 0.107, 0.009, 0, 0.012, PART.GLASS, z > -0.5 ? 0.55 : 0.1);
+        for (const sign of [-1, 1]) {
+          arc(radius + 0.122, 0.021, sign * width * 0.4, 0.028, PART.PLATE, 0.73);
+          if (i % 4 === 0) b.beam(point(0.65, sign * 0.38), point(radius - 0.16), 0.038, PART.PLATE, 0.67);
+        }
+        if (i % 7 === 0) light(...point(radius + 0.16).toArray(), amber);
+      }
+    }
+  }
+
+  if (type === HULL.FORK) {
+    // 双舷向前伸出，露出中央的长槽。斜向承力架之间能透视到另一侧。
+    for (const s of [-1, 1]) {
+      const nodes = [[-0.7, 0.84, 0.27, 0.36], [0.8, 1.33, 0.39, 0.48],
+        [3.6, 1.41, 0.29, 0.34], [5.95, 1.22, 0.17, 0.15], [6.68, 1.15, 0.095, 0.085]];
+      const sections = nodes.map(([z, x, w, h]) => ({
+        z, cx: s * x, s: [[0.55,1],[1,0.5],[1,-0.5],[0.55,-1],[-0.55,-1],[-1,-0.5],[-1,0.5],[-0.55,1]]
+          .map(([u, v]) => [s * x + u * w, v * h]),
+      }));
+      b.loft(sections, (j) => ({ ...small, out: V([1,1,1,0,-1,-1,-1,0][j], [1,0,-1,-1,-1,0,1,1][j], 0),
+        kind: 'plates', cs: 0.14, ct: 0.31, win: j === 1 || j === 5 }), R);
+      for (const z of [0.4, 1.8, 3.0]) {
+        b.beam(V(s * 0.36, 0, z - 0.53), V(s * 1.38, 0, z), 0.245, PART.PLATE, 0.56);
+        if (detail) b.beam(V(s * 0.4, 0, z + 0.38), V(s * 1.28, 0, z), 0.073, PART.MECH, 0.32);
+      }
+      if (detail) {
+        b.beam(V(s * 1.72, 0, 0.86), V(s * 1.70, 0, 3.6), 0.02, PART.GLASS, 0.55);
+        b.beam(V(s * 1.33, 0.48, 0.8), V(s * 1.41, 0.34, 3.6), 0.055, PART.MECH, 0.45);
+      }
+      light(s * 1.15, 0.05, 6.7, ice);
+    }
+  }
+
+  if (type === HULL.PORT) {
+    // 一侧是纵贯三百米的开放式船坞，另一侧是层叠的散热翼。
+    deck(1.12, 0, 1.24, 0.68, 0.84, 3.3, true);
+    for (const s of [-1, 1]) {
+      deck(1.55, s * 0.44, 1.45, 1.52, 0.21, 4.25);
+      b.box(1.77, s * 0.327, 1.4, 0.8, 0.025, 3.95, PART.MECH, 0.18);
+      b.box(2.168, s * 0.309, 1.4, 0.022, 0.024, 3.93, PART.GLASS, 0.14);
+      for (const z of [-0.47, 0.45, 1.4, 2.35, 3.28]) {
+        if (detail) b.box(1.69, s * 0.559, z, 1.12, 0.065, 0.12, PART.MECH, 0.53, 0.01);
+        b.beam(V(-0.7, 0, z), V(-1.8, s * 0.7, z - 0.34), 0.09, PART.PLATE, 0.5);
+        b.obox(V(-1.41, s * 0.43, z - 0.49), V(-0.84, s * 0.543, 0), Z, V(s * 0.543, 0.84, 0),
+          0.58, 0.33, 0.026, PART.RAD, 0.35);
+      }
+    }
+    for (const z of [-0.44, 1.38, 3.26]) {
+      b.box(2.25, 0, z, 0.11, 0.82, 0.092, PART.PLATE, 0.6, 0.02);
+      light(2.32, 0.26, z, amber);
+    }
+    if (detail) for (let i = 0; i < 13; i++) {
+      const z = -0.25 + 0.26 * i;
+      b.box(1.47, 0, z, 0.05, 0.53, 0.215, PART.MECH, R());
+      b.box(1.51, 0.17, z, 0.04, 0.034, 0.17, PART.GLASS, 0.5);
+      b.box(1.51, -0.12, z, 0.04, 0.014, 0.17, PART.GLASS, 0.1);
+    }
+    deck(1.37, 0.72, -0.03, 0.36, 0.38, 0.92, true);
+    deck(1.42, 0.95, 0.1, 0.61, 0.1, 0.58, true);
+  }
+
+  if (type === HULL.CROWN) {
+    // 退台式舰桥，中央通廊两侧各一座瞭望塔。正面窗带在逆光中勾出高度。
+    for (const sign of [-1, 1]) {
+      deck(sign * 0.45, 0.70, -0.1, 0.31, 0.45, 1.75, true);
+      deck(sign * 0.48, 1.06, -0.19, 0.23, 0.54, 0.66, true);
+      deck(sign * 0.48, 1.39, -0.08, 0.42, 0.17, 0.77);
+      b.box(sign * 0.48, 1.38, 0.315, 0.38, 0.048, 0.025, PART.GLASS, 0.15);
+      b.beam(V(sign * 0.89, 0.15, -0.12), V(sign * 0.5, 1.37, -0.14), 0.086, PART.PLATE, 0.75);
+      if (detail) for (let i = 0; i < 4; i++) {
+        const x = sign * (0.41 + 0.05 * i), height = 0.12 + 0.37 * R();
+        b.cyl(V(x, 1.47 + height / 2, -0.22), Y, 0.014, 0.004, height, 6, PART.MECH, 0.55);
+      }
+      light(sign * 0.65, 1.49, 0.2, amber);
+    }
+    deck(0, 1.22, -0.09, 0.95, 0.104, 0.23, true);
+    b.box(0, 1.22, 0.035, 0.73, 0.036, 0.014, PART.GLASS, 0.55);
+  }
+}
+
+
+export function buildShip(level, type = HULL.LINE) {
   const b = new Builder(level), L = level, hero = L === 2, seg = [8, 14, 28][L], lamps = [], floods = [];
   const sec = (w, wt, wb, ht, hb, yU, yL) => [[wt, ht], [w, yU], [w, yL], [wb, -hb], [-wb, -hb], [-w, yL], [-w, yU], [-wt, ht]];
   const secAt = (st) => (z) => { let i = 0; while (i < st.length - 2 && z > st[i + 1].z) i++; const a = st[i], c = st[i + 1], t = (z - a.z) / (c.z - a.z); return a.s.map((p, k) => [p[0] + (c.s[k][0] - p[0]) * t, p[1] + (c.s[k][1] - p[1]) * t]); };
@@ -182,6 +288,17 @@ export function buildShip(level) {
     { z: 3.6, s: sec(0.66, 0.36, 0.34, 0.44, 0.40, 0.15, -0.13) },
     { z: 4.8, s: sec(0.40, 0.20, 0.20, 0.28, 0.26, 0.09, -0.08) },
     { z: 5.3, s: sec(0.29, 0.14, 0.14, 0.20, 0.19, 0.06, -0.06) }];
+  // 舰首截面逐站放样。开叉型收窄中央舰体，环舰与高桥舰的前肩更厚。
+  const widths = [
+    [1, 1, 1, 1, 1, 1],
+    [0.92, 0.92, 1.12, 1.44, 1.66, 1.22],
+    [0.98, 0.94, 0.74, 0.68, 0.71, 0.75],
+    [1, 1.13, 1.26, 1.3, 1.2, 1.11],
+    [1.25, 1.42, 1.28, 1.32, 1.56, 1.84],
+  ][type];
+  fore.forEach((section, i) => {
+    for (const point of section.s) point[0] *= widths[i];
+  });
   b.loft(fore, (j, i) => ((j === 1 || j === 5) && i < 3 ? { kind: "trench", dens: 1100, hmax: 0.03 } : plateOpt((j === 0 || j === 6) && i < 3)), rng(101));
   const at = secAt(fore), deckY = (z) => at(z)[0][1], keelY = (z) => at(z)[3][1], halfW = (z) => at(z)[1][0];
   { const R = rng(111);                                                                                // 压在蒙皮外面的厚装甲带：上斜面四条，下斜面四条
@@ -213,8 +330,20 @@ export function buildShip(level) {
 
   // ── 中段：一根脊梁，挂着四个聚变燃料罐，外面是笼架和两舷的装甲。水滴就从这里横穿过去 ──
   b.box(0, 0, -2.35, 0.34, 0.34, 3.0, PART.MECH, 0.3, 0.02);
-  const RXP = new THREE.Matrix4().makeRotationX(Math.PI / 2), tank = (x, y, r) => b.geo(new THREE.CapsuleGeometry(r, 1.9, [3, 5, 10][L], seg), new THREE.Matrix4().makeTranslation(x, y, -2.4).multiply(RXP), PART.TANK, r > 0.3 ? 0.6 : 0.3);
-  for (const s of [-1, 1]) { tank(s * 0.56, 0, 0.36); tank(0, s * 0.4, 0.2); }
+  if (L === 0) {
+    b.box(0, 0, -2.4, 1.85, 0.93, 2.75, PART.MECH, 0.37);
+  } else {
+    const rotation = new THREE.Matrix4().makeRotationX(Math.PI / 2);
+    const tank = (x, y, radius) => b.geo(
+      new THREE.CapsuleGeometry(radius, 1.9, hero ? 10 : 5, seg),
+      new THREE.Matrix4().makeTranslation(x, y, -2.4).multiply(rotation),
+      PART.TANK, radius > 0.3 ? 0.6 : 0.3,
+    );
+    for (const sign of [-1, 1]) {
+      tank(sign * 0.56, 0, 0.36);
+      tank(0, sign * 0.4, 0.2);
+    }
+  }
   if (L > 0) for (const s of [-1, 1]) for (const z of [-3.3, -2.9, -2.5, -1.5]) {                     // 罐子上的箍
     b.cyl(V(s * 0.56, 0, z), Z, 0.372, 0.372, 0.05, seg, PART.MECH, 0.25); b.cyl(V(0, s * 0.4, z), Z, 0.21, 0.21, 0.04, seg, PART.MECH, 0.25); }
   { const R = rng(112);
@@ -234,6 +363,10 @@ export function buildShip(level) {
 
   // ── 发动机：一个主喷口，四个副喷口。喷口是薄壳，里面单独一层会发光的内壁 ──
   const bell = (cx, cy, rT, rE, len) => {
+    if (!L) {
+      b.cyl(V(cx, cy, -5.3 - len / 2), Z, rE, rT, len, 6, PART.BELL, 0.45);
+      return;
+    }
     const n = [3, 6, 12][L], pts = [], inner = [];
     for (let i = 0; i <= n; i++) { const t = i / n, r = rT + (rE - rT) * (1 - Math.pow(1 - t, 2.2)); pts.push(new THREE.Vector2(r, t * len)); inner.push(new THREE.Vector2(r * 0.93, t * len)); }
     const m = new THREE.Matrix4().makeTranslation(cx, cy, -5.3).multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2));
@@ -306,6 +439,8 @@ export function buildShip(level) {
   if (L > 0) { for (const z of [5.25, 5.7, 6.15]) for (const s of [-1, 1]) b.box(0, s * 0.09, z, 0.3, 0.022, 0.07, PART.MECH, 0.4, 0.005);
     for (const s of [-1, 1]) b.cyl(V(s * 0.24, 0.1, 5.5), Z, 0.007, 0.003, 0.8, 5, PART.MECH, 0.3); }
   lamps.push({ p: V(0, 0.02, 6.42), c: [1.0, 0.96, 0.88], r: 0.04, px: 1.2, run: 0 });
+
+  superstructure(b, type, lamps, small);
 
   // ── 舰上自己的照明：一盏盏射灯在舰体上打出一块块亮斑，亮斑之间是黑的。背光的一面全靠它们、舷窗和太阳擦出的亮边才看得见 ──
   // 每盏：位置、照射方向、光锥半角的余弦、颜色、强度

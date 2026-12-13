@@ -6,13 +6,8 @@
     python tools/sound.py 路径.wav 43 58.5   → 只导出这一段（小样）
     TRACE=66.5,70.6 <同上>                                              → 另外打印这一段每 0.05 秒各路的音量（核对某一下响没响出来）
 
-配乐：管弦乐。素材由 tools/music.py 用本地 MusicGen 生成（tools/clips/*.wav），这里按段落拼接、铺到全片、加大厅混响和声场。
-音效：numpy 按物理过程合成，全是噪声和不成倍数的共振——没有音高，没有旋律，不是合成器音色：
-  击穿 = 掠过的气流 + 撞击的一下 + 金属舰体的共振（几十个不成倍数的模态）+ 撕裂 + 低频闷响，随后伤口往外喷、越烧越响；
-  爆炸 = 起爆的爆裂 + 低频冲击 + 一层层滚动的余响（频段越低拖得越长）+ 几次二次爆炸 + 碎片的噼啪；
-  镜头离得远，声音就闷、就小：高频按距离滤掉。
-第一版的声音用的是合成器和声、玻璃音、电子警报，听起来像电子乐，弃用了。
-
+配乐：score.py 里的原创管弦乐，按镜头和实际爆炸时刻编排。设置 DROPLET_SCORE=musicgen 可使用旧版配乐片段。
+音效：舰体共振、撕裂、发动机与爆炸按时刻和距离合成，近景叠加运动声像与金属摩擦录音。
 时间对着 film.js 的 T 和镜头表；击穿和爆炸的时间用的是和 film.js 同一套公式，改了那边这里要跟着改。
 """
 
@@ -25,6 +20,8 @@ import numpy as np
 import soundfile as sf
 from scipy.ndimage import median_filter
 from scipy.signal import resample_poly
+
+import score
 
 SR = 48000
 DUR = 100.0
@@ -404,7 +401,7 @@ def cls(d):
     return int(np.clip(round(np.log2(14000 / fc)), 0, len(CUTS) - 1))
 
 
-SHOTS_T = (46.5, 51.0, 54.9, 60.5, 66.5, 70.5, 76.4, 81.0)     # 击穿开始之后，镜头在这些时刻切
+SHOTS_T = (46.5, 48.8, 51.0, 54.9, 57.1, 60.5, 62.4, 66.5, 70.5, 76.4, 81.0)     # 击穿开始之后，镜头在这些时刻切
 
 
 def listen(t, k, u):
@@ -414,13 +411,21 @@ def listen(t, k, u):
     x = (49.5 - (i if row % 2 == 0 else 99 - i)) * 46 if k < 2000 else 0.0
     if t < 46.5:                                    # 第一艘的甲板上
         return abs(x - 2277) + 3 if row == 0 else 900
-    if t < 51:                                      # 拉开，在第一艘外侧一万多米
-        return float(np.hypot(x - 2380, 130)) if row == 0 else 900
+    if t < 48.8:
+        return float(np.hypot(x - 2305, 30)) if row == 0 else 900
+    if t < 51:
+        return float(np.hypot(x - 1905, 19)) if row == 0 else 900
     if t < 54.9:                                    # 贴着第 22 艘：别的战舰在几千米外，又远又闷，一艘比一艘近；只有这一艘在耳边
         d = float(np.hypot(x - 1265, 6))
         return (d if k == 22 else 4 * d + 300) if row == 0 else 900
+    if t < 57.1:
+        u = (t - 54.9) / 2.2
+        cam_x = -764 - 628 * u + 220 * u * (1 - u)
+        return float(np.hypot(x - cam_x, 108 + 34 * u))
     if t < 60.5:                                    # 队列尽头，火一路烧过来
         return float(np.hypot(x + 2760, 500)) if row < 2 else 1500 * (0.7 + 0.7 * u)
+    if t < 62.4:
+        return float(np.linalg.norm(pos(k, t) - [20, -280, -7]))
     if t < 66.5:                                    # 从上面往下看
         return 700 * (0.5 + u)
     if t < 70.5:                                    # 骑在一艘逃跑的战舰上：除了从旁边经过的那几轮（另算，见 NEAR），其余的都在远处，和远景里差不多
@@ -483,6 +488,10 @@ for k in range(NH):
     th, tb, u = float(HITS[k]), float(BOOMS[k]), float(r.random())
     dh, dbm = listen(th, k, u), listen(tb, k, u)
     pan_h, pan_b, pick_h, pick_b = float(r.uniform(-0.55, 0.55)), float(r.uniform(-0.55, 0.55)), r.random(), r.random()
+    if k < 8:
+        # 反打切换左右关系，画面里的火球从中央走向左侧。
+        pan_h = float(np.clip((k - 2) * 0.16, -0.6, 0.6))
+        pan_b = 0.2 * k if tb < 48.8 else -0.46 + 0.12 * (k - 2)
     if k in (0, 22):                                # 镜头贴着的两艘：第一艘（甲板上）、第 22 艘（舷号特写）
         bus = HERO if k == 22 else SFX
         put(bus, cuts(HERO_PIERCE if k == 22 else PIERCE[3], th - 0.06, k, u), th - 0.06, 0.9, 0.0)
@@ -514,7 +523,9 @@ for k in range(NH):
         d = away(k, tb)
         put(SFX, near(EXPLO_D[int(r.integers(len(EXPLO)))][cls(d)], tb, d, 0.5), tb, G_NEAR_B, side(k, tb))
         played[1] += 1
-    elif k < 100 or pick_b < FG / RATE[k]:
+    elif k < 100 or (60.5 <= tb < 62.4 and dbm < 160) or pick_b < FG / RATE[k]:
+        if 60.5 <= tb < 62.4:
+            pan_b = float(np.clip((pos(k, tb)[0] - 20) / 75, -0.85, 0.85))
         put(SFX, cuts(EXPLO_D[int(r.integers(len(EXPLO)))][cls(dbm)], tb, k, u), tb, (0.85 if k < 100 else 0.62) * gain_at(dbm), pan_b)
         played[1] += 1
 
@@ -566,7 +577,7 @@ imp = (rng.random((2, len(t))) < 14.0 / SR) * rng.exponential(1.0, (2, len(t)))
 put(AIR, unit(filt(imp, 900, 7000, 2)) * swell(t, 0, 2.0, len(t) / SR - 6.0, len(t) / SR), T_AFTER, 0.05)
 
 # =====================================================================================
-# 配乐：MusicGen 的片段 → 48 kHz、摊开成立体声、按段落铺
+# 旧版配乐：MusicGen 的片段 → 48 kHz、摊开成立体声、按段落铺
 # =====================================================================================
 
 def load(name, semi=0.0, lo=28.0, air=0.0):
@@ -648,28 +659,73 @@ def lay(x, t0, t1, off=0.0, fin=1.5, fout=1.5, level=-20.0, flat=0.0, ramp=None,
     print(f"  配乐 {name}: {t0:6.2f}–{t0 + len(seg) / SR:6.2f} s，取片段的 {off:5.2f} s 起，{level:.0f} dBFS", flush=True)
 
 
-# 各段的调是量出来的（tools/clips 里这几个文件）：开场 A 大调 → 出发前的低音升两个半音到 D → 战役 D 小调 → 余烬 D。
-# A 是 D 的属音，所以从开场到战役是"属 → 主"；战役和哀歌同一个主音，接得上。换了片段要重新量。
-print("铺配乐……", flush=True)
-T_CUT1 = 5.6                                             # 腹下掠飞 → 日出剪影的那一刀
-f2 = load("f2")
-if f2 is not None:                                       # 开场：前五秒半是铺垫，切到日出的那一帧整个乐队进来；切到水滴的那一帧掐断，只留大厅的余响
-    lay(f2, 0.0, T_DROP + 0.02, off=onset(f2, 14.5, 16.0) - T_CUT1, fin=0.5, fout=0.05, level=-16, name="f2 舰队")
-lay(load("d1", air=1.0), T_DROP - 0.4, T_IGNITE + 1.0, fin=2.5, fout=2.5, level=-24, flat=0.6, name="d1 水滴")       # 冷、静、不祥
-lay(load("d2", semi=2, air=0.6), T_AIM, T_STRIKE + 0.03, off=6.0, fin=2.0, fout=0.05, level=-17, ramp=(0.3, 1.6), name="d2 光环·出发")   # 越来越紧，第一艘被击穿的那一帧掐断
-b1 = load("b1", lo=45, air=0.6)
-if b1 is not None:                                       # 战鼓：第一个火球炸开的那一帧砸进来（之前一秒多只有击穿的声音）
-    lay(b1, float(BOOMS[0]) - 0.03, 70.8, off=onset(b1, 3.0, 6.0) - 0.03, fin=0.03, fout=2.6, level=-16, name="b1 战鼓")
-b2 = load("b2")
-if b2 is not None:                                       # 乐队的长和弦：每四秒砸一下。第一下对在第 22 艘（特写的那艘）炸开的那一帧
-    o2 = onset(b2, 1.5, 3.5)
-    seg = b2[int((o2 - 0.03) * SR):]
-    seg = seg / np.sqrt(np.mean(seg ** 2))
-    top = filt(seg, 240, 0, 2)                           # 战鼓在的时候只用 240 Hz 以上：它的低音和战鼓的 D 差半个音，会打架
-    t0 = float(BOOMS[22]) - 0.03
-    lay(top, t0, 78.5, fin=0.03, fout=3.0, level=-16, norm=False, name=f"b2 乐队（片段的 {o2:.2f} s 对到 {t0 + 0.03:.2f} s）")
-    lay(seg - top, 68.2, 78.5, off=68.2 - t0, fin=2.6, fout=3.0, level=-16, norm=False, name="b2 乐队的低音（战鼓退了才进）")
-lay(load("l2", air=0.5), 78.0, 99.9, off=2.5, fin=3.0, fout=2.0, level=-23, flat=0.5, name="l2 余烬")               # 哀歌
+if os.environ.get("DROPLET_SCORE") == "musicgen":
+    # 各段的调是量出来的（tools/clips 里这几个文件）：开场 A 大调 → 出发前的低音升两个半音到 D → 战役 D 小调 → 余烬 D。
+    # A 是 D 的属音，所以从开场到战役是"属 → 主"；战役和哀歌同一个主音，接得上。换了片段要重新量。
+    print("铺配乐……", flush=True)
+    T_CUT1 = 5.6                                             # 腹下掠飞 → 日出剪影的那一刀
+    f2 = load("f2")
+    if f2 is not None:                                       # 开场：前五秒半是铺垫，切到日出的那一帧整个乐队进来；切到水滴的那一帧掐断，只留大厅的余响
+        lay(f2, 0.0, T_DROP + 0.02, off=onset(f2, 14.5, 16.0) - T_CUT1, fin=0.5, fout=0.05, level=-16, name="f2 舰队")
+    lay(load("d1", air=1.0), T_DROP - 0.4, T_IGNITE + 1.0, fin=2.5, fout=2.5, level=-24, flat=0.6, name="d1 水滴")       # 冷、静、不祥
+    lay(load("d2", semi=2, air=0.6), T_AIM, T_STRIKE + 0.03, off=6.0, fin=2.0, fout=0.05, level=-17, ramp=(0.3, 1.6), name="d2 光环·出发")   # 越来越紧，第一艘被击穿的那一帧掐断
+    b1 = load("b1", lo=45, air=0.6)
+    if b1 is not None:                                       # 战鼓：第一个火球炸开的那一帧砸进来（之前一秒多只有击穿的声音）
+        lay(b1, float(BOOMS[0]) - 0.03, 70.8, off=onset(b1, 3.0, 6.0) - 0.03, fin=0.03, fout=2.6, level=-16, name="b1 战鼓")
+    b2 = load("b2")
+    if b2 is not None:                                       # 乐队的长和弦：每四秒砸一下。第一下对在第 22 艘（特写的那艘）炸开的那一帧
+        o2 = onset(b2, 1.5, 3.5)
+        seg = b2[int((o2 - 0.03) * SR):]
+        seg = seg / np.sqrt(np.mean(seg ** 2))
+        top = filt(seg, 240, 0, 2)                           # 战鼓在的时候只用 240 Hz 以上：它的低音和战鼓的 D 差半个音，会打架
+        t0 = float(BOOMS[22]) - 0.03
+        lay(top, t0, 78.5, fin=0.03, fout=3.0, level=-16, norm=False, name=f"b2 乐队（片段的 {o2:.2f} s 对到 {t0 + 0.03:.2f} s）")
+        lay(seg - top, 68.2, 78.5, off=68.2 - t0, fin=2.6, fout=3.0, level=-16, norm=False, name="b2 乐队的低音（战鼓退了才进）")
+    lay(load("l2", air=0.5), 78.0, 99.9, off=2.5, fin=3.0, fout=2.0, level=-23, flat=0.5, name="l2 余烬")               # 哀歌
+
+else:
+    print("演奏 V2 管弦乐……", flush=True)
+    MUSIC = score.compose(float(BOOMS[0]), float(BOOMS[22]), TB_A)
+    # 弱音段保住弓毛和琴弦的纹理，爆炸段只抬乐队，不推高所有声部。
+    ride_db = np.interp(tk, [0, 11.6, 13, 40, 44, 46, 48, 68, 71, 80, 83, 98],
+                           [1, 1, 5.5, 5.5, 0, 0, 1.8, 1.8, 0, 0, 2.5, 3.5])
+    MUSIC *= 10 ** (ride_db / 20)
+
+    # 贴舰的低频摩擦和金属泛音来自鼓皮、锣边实录。分开控制传到机位的直达声与船体的低频尾音。
+    hull = score.Orchestra(DUR)
+    for start, duration, pitch, level in [(0.2, 5.4, -13, -25), (44.2, 2.2, -9, -29),
+                                          (51.05, 2.47, -17, -26), (66.5, 3.7, -5, -25), (76.4, 4.6, -11, -28)]:
+        hull.play("rub", start, duration, pitch, level, 0.22, 0.32)
+    for k in (0, 22, KA):
+        hull.play("scrape", HITS[k], 1.15, -14, -21, 0.01, 0.51)
+        hull.play("gong", HITS[k] + 0.019, 1.86, -19, -26, 0.01, 1.12)
+    AIR += hull.finish()
+    del hull
+
+
+# 飞掠声沿银线与碎片方向穿过听场。用路程变化重采样，同步改变声像与高频衰减。
+def pass_by(center, duration, direction, level, seed):
+    t = tt(duration)
+    offset = t - duration / 2
+    radius = np.hypot(offset, duration * 0.085)
+    pan = direction * 0.88 * offset / radius
+    source = band(np.random.default_rng(seed), len(t), 130, 5700, wide=False)[0]
+    moving = np.interp(t - 0.38 * (radius - radius[0]), t, source)
+    distance = radius.min() / radius
+    body = filt(moving, 90, 860)
+    air = filt(moving, 860, 5200)
+    signal = (body + 0.42 * air * distance) * distance ** 1.48 * np.sin(np.pi * t / duration)
+    stereo = np.sqrt([1 - pan, 1 + pan]) * signal
+    put(SFX, stereo, center - duration / 2, level)
+
+
+for i, (center, duration, direction, level) in enumerate([
+    (3.77, 2.7, -1, 0.049), (T_STRIKE, 0.42, -1, 0.17),
+    (48.83, 1.18, 1, 0.087), (HITS[22], 0.37, 1, 0.2),
+    (58.17, 0.73, -1, 0.085), (61.1, 0.86, -1, 0.12),
+    (T_LASER, 0.52, 1, 0.105), (TH_A, 0.43, 1, 0.17), (T_LEAVE, 1.42, -1, 0.075),
+]):
+    pass_by(center, duration, direction, level, 2600 + i)
 
 # =====================================================================================
 # 混响、总线、限幅
@@ -714,7 +770,15 @@ print("混响、限幅……", flush=True)
 sfx_wet = reverb(filt(SFX, lo=120), make_ir(3.0, 1.1, 4.0, 2)) * 0.26        # 音效的空间：大、暗
 mus_wet = reverb(filt(MUSIC, lo=160), make_ir(3.4, 1.7, 4.5, 1)) * 0.42      # 配乐的大厅
 STEMS = {"配乐": MUSIC + mus_wet, "音效": SFX + sfx_wet, "环境": AIR}
-mix = filt(sum(STEMS.values()), lo=30, hi=18000, order=4)      # 18 kHz 以上不要：听不见，只会在两个采样之间顶出尖峰
+# 远景过渡到耳鸣般的安静，再让弦乐进入。中低频以下向中间收，给两侧的弓弦与飞掠声让位。
+sfx_gain = 0.73 * dip(70.64, 0.38, 0.12, 0.92, 2.55)
+STEMS["音效"] *= sfx_gain
+STEMS["环境"] *= 0.84
+mix = sum(STEMS.values())
+side_low = filt((mix[0] - mix[1]) * 0.5, hi=105)
+mix[0] -= side_low
+mix[1] += side_low
+mix = filt(mix, lo=26, hi=18000, order=4)      # 18 kHz 以上不要：听不见，只会在两个采样之间顶出尖峰
 mix *= 1 - smooth((tk - 98.3) / 1.5)                           # 画面 98.5 秒起转黑，声音跟着收
 raw_peak = float(np.abs(mix).max())
 mix, held = limit(mix)
@@ -773,7 +837,8 @@ def flatness(x):
 
 
 print("  特写那一艘（第 22 艘）前后各路的 RMS（dBFS，限幅之前）：  配乐  别的音效  这一艘 | 成品")
-other = SFX - HERO + sfx_wet
+HERO *= sfx_gain
+other = STEMS["音效"] - HERO
 for name, a, b in (("击穿前 0.4 秒", TH22 - 0.4, TH22 - 0.03), ("击穿后 0.3 秒", TH22, TH22 + 0.3), ("爆炸前 1–0.5 秒", TB22 - 1.0, TB22 - 0.5), ("爆炸前 0.4–0.1 秒", TB22 - 0.4, TB22 - 0.1), ("爆炸前 0.1 秒", TB22 - 0.1, TB22 - 0.005), ("爆炸后 0.3 秒", TB22, TB22 + 0.3), ("爆炸后 0.3–1 秒", TB22 + 0.3, TB22 + 1.0)):
     print(f"    {name:<14} {db(rms(STEMS['配乐'], a, b)):6.1f} {db(rms(other, a, b)):6.1f} {db(rms(HERO, a, b)):6.1f} | {db(rms(mix, a, b)):6.1f}")
 print("  66.5–70.5 秒骑着的那一艘（第 %d 艘）：四轮火从旁边经过，然后它自己被击穿。各路的 RMS（dBFS，限幅之前）：  配乐  别的音效  这一艘  环境 | 成品" % KA)

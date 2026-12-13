@@ -2,7 +2,7 @@
 <!-- 中文横版片尾（1920×1080，8 秒），和正片分开的独立文件。
      版面从上到下：参考资料 → “全部由 AI 写代码生成，没用视频生成模型”的声明 → 落款（只有账号名）。
      考虑到原著版权，片尾不放任何公司或品牌标识。
-     这一集的配乐不是代码写的，是本地 AI 音乐模型（MusicGen）生成的，所以声明里把配乐单独说。画面里不出现网址、平台名。
+     V2 用实录单音乐器采样演奏原创配乐。画面里不出现网址、平台名。
      背景是正片结尾的那个场景（余烬和太阳）：画布上的 data-t0、data-tk 让 film.js 画正片第 91.6–97.2 秒的画面，放慢到 0.7 倍。
      要换字：改下面 data-composition-variables 里各项的 default 和正文里对应的字，或者渲染时用 --variables-file 传一份 JSON 盖掉。留空的行不显示。
      渲染（在视频目录下）：npx --yes hyperframes@0.10.18 render -c compositions/end.html -o out/droplet-end.mp4
@@ -15,7 +15,7 @@
     {"id":"ref2","type":"string","label":"参考资料 2（可留空）","default":"本片根据书中情节改编"},
     {"id":"claim1","type":"string","label":"声明：上面一行小字","default":"本片的画面与音效，全部由"},
     {"id":"claim2","type":"string","label":"声明：大字","default":"AI 写代码生成"},
-    {"id":"claim3","type":"string","label":"声明：下面一行小字","default":"配乐由本地 AI 音乐模型生成 · 没用视频生成模型"},
+    {"id":"claim3","type":"string","label":"声明：下面一行小字","default":"原创配乐采用管弦乐器采样 · 没用视频生成模型"},
     {"id":"name","type":"string","label":"落款","default":"老孙 | Ethan Sun"}
   ]'
 >
@@ -60,7 +60,7 @@
       <div id="claim" class="hud" data-layout-allow-occlusion>
         <div class="k" data-var-text="claim1">本片的画面与音效，全部由</div>
         <div class="b" data-var-text="claim2">AI 写代码生成</div>
-        <div class="s" data-var-text="claim3">配乐由本地 AI 音乐模型生成 · 没用视频生成模型</div>
+        <div class="s" data-var-text="claim3">原创配乐采用管弦乐器采样 · 没用视频生成模型</div>
       </div>
       <div id="who" class="hud" data-layout-allow-occlusion>
         <div class="nm" data-var-text="name">老孙 | Ethan Sun</div>
